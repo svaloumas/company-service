@@ -84,15 +84,15 @@ func TestPostgres(t *testing.T) {
 	})
 
 	t.Run("name is unique until the company is deleted", func(t *testing.T) {
-		if err := insert("Acme", "", 1, "NonProfit"); err != nil {
+		if err := insert("test-company", "", 1, "NonProfit"); err != nil {
 			t.Fatal(err)
 		}
-		wantConstraint(t, insert("ACME", "", 1, "NonProfit"), "companies_name_unique")
+		wantConstraint(t, insert("TEST-COMPANY", "", 1, "NonProfit"), "companies_name_unique")
 
-		if _, err := pool.Exec(t.Context(), "UPDATE companies SET deleted_at = now() WHERE name = 'Acme'"); err != nil {
+		if _, err := pool.Exec(t.Context(), "UPDATE companies SET deleted_at = now() WHERE name = 'test-company'"); err != nil {
 			t.Fatal(err)
 		}
-		if err := insert("ACME", "", 1, "NonProfit"); err != nil {
+		if err := insert("TEST-COMPANY", "", 1, "NonProfit"); err != nil {
 			t.Errorf("reuse the name of a deleted company: %v", err)
 		}
 	})
