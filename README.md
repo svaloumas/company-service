@@ -99,7 +99,7 @@ Event guarantees:
 
 ## Configuration
 
-Settings live in `config.yaml` and can be overridden with environment variables. Secrets are read only from the environment. The service checks its configuration at startup and stops if something is missing or invalid.
+Settings live in `config.yaml` and can be overridden with environment variables, for example `HTTP_ADDR=:9090` for `http.addr`. Use `-config` to load a different file. Secrets are read only from the environment. The service checks its configuration at startup and stops if something is missing or invalid.
 
 ## Operations
 

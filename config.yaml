@@ -1,0 +1,12 @@
+# Any setting can be overridden with an environment variable,
+# for example HTTP_READ_TIMEOUT=10s for http.read_timeout.
+
+log:
+  level: info
+
+http:
+  addr: ":8080"
+  read_timeout: 5s
+  write_timeout: 10s
+  idle_timeout: 60s
+  shutdown_timeout: 15s # graceful time window for running requests before the service exits

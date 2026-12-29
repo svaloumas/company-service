@@ -1,0 +1,136 @@
+package config
+
+import (
+	"errors"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+const validConfigFile = `
+log:
+  level: warn
+http:
+  addr: ":8080"
+  read_timeout: 5s
+  write_timeout: 10s
+  idle_timeout: 60s
+  shutdown_timeout: 15s
+`
+
+func writeFile(t *testing.T, content string) string {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestLoad(t *testing.T) {
+	want := Config{
+		Log: Log{Level: slog.LevelWarn},
+		HTTP: HTTP{
+			Addr:            ":8080",
+			ReadTimeout:     5 * time.Second,
+			WriteTimeout:    10 * time.Second,
+			IdleTimeout:     60 * time.Second,
+			ShutdownTimeout: 15 * time.Second,
+		},
+	}
+
+	got, err := Load(writeFile(t, validConfigFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestLoadEnvironmentOverridesFile(t *testing.T) {
+	t.Setenv("LOG_LEVEL", "debug")
+	t.Setenv("HTTP_ADDR", ":9090")
+	t.Setenv("HTTP_READ_TIMEOUT", "1s")
+
+	got, err := Load(writeFile(t, validConfigFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Log.Level != slog.LevelDebug {
+		t.Errorf("log level: got %v, want %v", got.Log.Level, slog.LevelDebug)
+	}
+	if got.HTTP.Addr != ":9090" {
+		t.Errorf("addr: got %q, want %q", got.HTTP.Addr, ":9090")
+	}
+	if got.HTTP.ReadTimeout != time.Second {
+		t.Errorf("read timeout: got %v, want %v", got.HTTP.ReadTimeout, time.Second)
+	}
+	if got.HTTP.WriteTimeout != 10*time.Second {
+		t.Errorf("write timeout: got %v, want the value from the file", got.HTTP.WriteTimeout)
+	}
+}
+
+func TestLoadErrors(t *testing.T) {
+	tests := []struct {
+		name         string
+		file         string
+		env          map[string]string
+		wantedErrors []string
+	}{
+		{
+			name:         "unknown setting",
+			file:         strings.Replace(validConfigFile, "read_timeout", "read_timeot", 1),
+			wantedErrors: []string{"read_timeot"},
+		},
+		{
+			name:         "invalid value in file",
+			file:         strings.Replace(validConfigFile, "5s", "soon", 1),
+			wantedErrors: []string{"parse config file", "soon"},
+		},
+		{
+			name:         "invalid value in environment",
+			file:         validConfigFile,
+			env:          map[string]string{"HTTP_READ_TIMEOUT": "soon"},
+			wantedErrors: []string{"parse environment", "ReadTimeout"},
+		},
+		{
+			name: "all invalid settings are reported",
+			file: "http:\n  addr: localhost\n  read_timeout: -1s\n",
+			wantedErrors: []string{
+				"http.addr", "http.read_timeout", "http.write_timeout",
+				"http.idle_timeout", "http.shutdown_timeout",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for k, v := range tt.env {
+				t.Setenv(k, v)
+			}
+
+			_, err := Load(writeFile(t, tt.file))
+			if err == nil {
+				t.Fatal("got no error")
+			}
+			for _, wantedErr := range tt.wantedErrors {
+				if !strings.Contains(err.Error(), wantedErr) {
+					t.Errorf("error %q does not mention %q", err, wantedErr)
+				}
+			}
+		})
+	}
+}
+
+func TestLoadMissingFile(t *testing.T) {
+	_, err := Load(filepath.Join(t.TempDir(), "missing.yaml"))
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("got %v, want %v", err, fs.ErrNotExist)
+	}
+}
