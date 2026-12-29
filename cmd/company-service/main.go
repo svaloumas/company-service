@@ -2,11 +2,16 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"log/slog"
+	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/svaloumas/company-service/internal/config"
+	"github.com/svaloumas/company-service/internal/httpx"
 )
 
 func main() {
@@ -25,9 +30,20 @@ func run() error {
 		return err
 	}
 
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.Log.Level}))
-	slog.SetDefault(logger)
+	logger := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.Log.Level})
+	slog.SetDefault(slog.New(httpx.LogHandler{Handler: logger}))
 
-	slog.Info("starting company service", "addr", cfg.HTTP.Addr)
-	return nil
+	// gracefully handle server's shutdown on interrupt or termination signals
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	return httpx.Run(ctx, cfg.HTTP, httpx.Middleware(registerRoutes()))
+}
+
+func registerRoutes() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /livez", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	return mux
 }

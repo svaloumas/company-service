@@ -109,6 +109,8 @@ Settings live in `config.yaml` and can be overridden with environment variables,
 | `/readyz` | The service can reach PostgreSQL |
 | `/metrics` | Prometheus metrics |
 
+`/livez` does not check PostgreSQL, because restarting the service would not fix a database problem. `/readyz` does, so traffic stops until the database is back. Neither checks Kafka, because events wait in the outbox while it is down.
+
 The metric to watch is `outbox_oldest_unsent_seconds`. If it keeps growing, events are not reaching Kafka.
 
 ## Development
@@ -123,6 +125,7 @@ make lint    # run the linter
 
 | Decision | Reason |
 |---|---|
+| Standard `net/http` router | It supports methods and path parameters, so no framework is needed |
 | Outbox table instead of writing to Kafka directly | A crash between the two writes would lose events |
 | One active relay, even with several replicas | Keeps events in order. A PostgreSQL lock picks the active one |
 | Relay retries a failed event before sending later ones | Skipping it would break the order for that company |
