@@ -1,0 +1,8 @@
+# Build output
+/bin/
+
+# Local secrets
+.env
+
+# Test coverage
+coverage.out

@@ -1,0 +1,20 @@
+version: "2"
+
+linters:
+  # Added on top of the default set (errcheck, govet, ineffassign, staticcheck, unused).
+  enable:
+    - bodyclose     # unclosed HTTP response bodies
+    - errorlint     # wrong comparison or wrapping of errors
+    - gosec         # common security mistakes
+    - misspell      # typos in comments and strings
+    - noctx         # requests and queries without a context
+    - sqlclosecheck # unclosed SQL rows and statements
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/svaloumas/company-service

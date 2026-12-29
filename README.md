@@ -1,0 +1,140 @@
+# Company Service
+
+A REST service to create, read, update and delete companies. It stores data in PostgreSQL and publishes an event to Kafka for every change.
+
+## Quick start
+
+You need Docker. If you don't have it already, please install it first.
+
+```sh
+cp .env.example .env        # then set the secrets inside
+docker compose up --build -d
+```
+
+This starts PostgreSQL, Kafka, the service on `http://localhost:8080`, and applies the database migrations.
+
+## Usage
+
+The full request and response schemas are in [openapi.yaml](openapi.yaml).
+
+**1. Create a user.** There is no public registration, so users are added from the command line. The password is read from standard input.
+
+```sh
+docker compose run --rm app create-user --email stef@example.com
+```
+
+**2. Log in.** The token is valid for 15 minutes.
+
+```sh
+curl -X POST localhost:8080/api/v1/login \
+  -d '{"email": "stef@example.com", "password": "<password>"}'
+
+export TOKEN=<access_token>
+```
+
+**3. Create a company.**
+
+```sh
+curl -X POST localhost:8080/api/v1/companies \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"name": "test-company", "employees": 10, "registered": true, "type": "Corporations"}'
+```
+
+**4. Read, update and delete it.** Reading needs no token.
+
+```sh
+curl localhost:8080/api/v1/companies/<id>
+
+curl -X PATCH localhost:8080/api/v1/companies/<id> \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"employees": 12}'
+
+curl -X DELETE localhost:8080/api/v1/companies/<id> \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+In a PATCH, fields you leave out stay unchanged. Sending `"description": null` clears the description.
+
+**Safe updates.** Every company response has an `ETag` header with its version. Send it back as `If-Match` to update only if nobody else changed the company since you last read it. Otherwise you get a `412` and should read it again.
+
+```sh
+curl -X PATCH localhost:8080/api/v1/companies/<id> \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'If-Match: "3"' \
+  -d '{"employees": 12}'
+```
+
+## Internal structure
+
+```
+client -> handler -> service -> repository -> PostgreSQL
+           (HTTP)    (rules)      (SQL)             |
+                                               companies
+                                                    |
+                                               company_events
+                                                    |
+                                                  relay -> Kafka
+```
+
+A change and its event are saved in the same database transaction, so one never exists without the other. A background relay then polls for unpublished events and sends them to Kafka. If Kafka is down, the API keeps working and the events wait in the table to be processed in the next cycle.
+
+### Events
+
+Events go to the `company.events` topic as `company.created`, `company.updated` and `company.deleted`. Each one carries the full company:
+
+```json
+{
+  "event_id": "0199b1f0-...",
+  "type": "company.updated",
+  "version": 4,
+  "occurred_at": "2026-01-15T10:00:00Z",
+  "company": { "id": "0199b1e2-...", "name": "test-company", "...": "..." }
+}
+```
+
+Event guarantees:
+
+- **At-least-once delivery.** An event can arrive twice. The consumer is responsible for deduplicating them by using the `event_id`.
+- **Order per company.** Messages are keyed by company ID, so events for each company arrive in order. There is no order between companies.
+
+## Configuration
+
+Settings live in `config.yaml` and can be overridden with environment variables. Secrets are read only from the environment. The service checks its configuration at startup and stops if something is missing or invalid.
+
+## Operations
+
+| Path | Purpose |
+|---|---|
+| `/livez` | The process is running |
+| `/readyz` | The service can reach PostgreSQL |
+| `/metrics` | Prometheus metrics |
+
+The metric to watch is `outbox_oldest_unsent_seconds`. If it keeps growing, events are not reaching Kafka.
+
+## Development
+
+```sh
+make run     # run the service locally
+make test    # run all tests (needs Docker)
+make lint    # run the linter
+```
+
+## Decisions
+
+| Decision | Reason |
+|---|---|
+| Outbox table instead of writing to Kafka directly | A crash between the two writes would lose events |
+| One active relay, even with several replicas | Keeps events in order. A PostgreSQL lock picks the active one |
+| Relay retries a failed event before sending later ones | Skipping it would break the order for that company |
+| Outbox rows are kept after publishing | They are the history of changes |
+| Soft delete | Keeps the last state of a company. Its name can be used again |
+| Names are unique ignoring case | `Test` and `test` would confuse users |
+| `If-Match` is optional | Simple clients stay simple, careful ones get protection |
+
+**Assumptions.** The requirements leave these open:
+
+- Any authenticated user can change any company.
+- Reading a company is public.
+- The server generates company IDs.
+
+**Possible next steps.** A secrets manager such as HashiCorp Vault to store, rotate and audit access to the production secrets, refresh tokens and logout, roles, login rate limiting (expected at the gateway for now), tracing with OpenTelemetry, and archiving old outbox rows.
