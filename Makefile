@@ -1,5 +1,8 @@
 .DEFAULT_GOAL := help
 
+# Passes the variables in .env, if it exists, to the command that follows.
+LOAD_ENV = set -a; [ ! -f .env ] || . ./.env; set +a;
+
 .PHONY: help
 help: ## Show the available commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-8s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -10,7 +13,19 @@ build: ## Build the binary into bin/
 
 .PHONY: run
 run: ## Run the service locally
-	go run ./cmd/company-service
+	$(LOAD_ENV) go run ./cmd/company-service serve
+
+.PHONY: up
+up: ## Start PostgreSQL in Docker
+	docker compose up -d --wait
+
+.PHONY: down
+down: ## Stop PostgreSQL and keep its data
+	docker compose down
+
+.PHONY: migrate
+migrate: ## Apply the database migrations
+	$(LOAD_ENV) go run ./cmd/company-service migrate
 
 .PHONY: test
 test: ## Run all tests with the race detector

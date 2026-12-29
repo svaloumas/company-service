@@ -15,8 +15,9 @@ import (
 
 // Config holds all the service settings.
 type Config struct {
-	Log  Log  `yaml:"log" envPrefix:"LOG_"`
-	HTTP HTTP `yaml:"http" envPrefix:"HTTP_"`
+	Log      Log      `yaml:"log" envPrefix:"LOG_"`
+	HTTP     HTTP     `yaml:"http" envPrefix:"HTTP_"`
+	Database Database `yaml:"database" envPrefix:"DATABASE_"`
 }
 
 // Log holds the logging settings.
@@ -31,6 +32,13 @@ type HTTP struct {
 	WriteTimeout    time.Duration `yaml:"write_timeout" env:"WRITE_TIMEOUT"`
 	IdleTimeout     time.Duration `yaml:"idle_timeout" env:"IDLE_TIMEOUT"`
 	ShutdownTimeout time.Duration `yaml:"shutdown_timeout" env:"SHUTDOWN_TIMEOUT"`
+}
+
+// Database holds the PostgreSQL settings.
+type Database struct {
+	URL          string        `yaml:"-" env:"URL"` // secret, only from the environment
+	MaxConns     int32         `yaml:"max_conns" env:"MAX_CONNS"`
+	QueryTimeout time.Duration `yaml:"query_timeout" env:"QUERY_TIMEOUT"`
 }
 
 // Load reads the settings from the file at path, applies the environment
@@ -75,11 +83,19 @@ func (c Config) validate() error {
 		{"http.write_timeout", c.HTTP.WriteTimeout},
 		{"http.idle_timeout", c.HTTP.IdleTimeout},
 		{"http.shutdown_timeout", c.HTTP.ShutdownTimeout},
+		{"database.query_timeout", c.Database.QueryTimeout},
 	}
 	for _, t := range timeouts {
 		if t.value <= 0 {
 			errs = append(errs, fmt.Errorf("%s: must be greater than zero", t.name))
 		}
+	}
+
+	if c.Database.URL == "" {
+		errs = append(errs, errors.New("DATABASE_URL: must be set in the environment"))
+	}
+	if c.Database.MaxConns <= 0 {
+		errs = append(errs, errors.New("database.max_conns: must be greater than zero"))
 	}
 
 	return errors.Join(errs...)

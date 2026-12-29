@@ -4,14 +4,19 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/svaloumas/company-service/internal/config"
 	"github.com/svaloumas/company-service/internal/httpx"
+	"github.com/svaloumas/company-service/internal/postgres"
 )
 
 func main() {
@@ -37,12 +42,40 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	return httpx.Run(ctx, cfg.HTTP, httpx.Middleware(registerRoutes()))
+	switch command := flag.Arg(0); command {
+	case "serve":
+		return serve(ctx, cfg)
+	case "migrate":
+		return postgres.Migrate(ctx, cfg.Database.URL)
+	default:
+		return fmt.Errorf("unknown command %q, use serve or migrate", command)
+	}
 }
 
-func registerRoutes() http.Handler {
+func serve(ctx context.Context, cfg config.Config) error {
+	pool, err := postgres.NewPool(ctx, cfg.Database)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	return httpx.Run(ctx, cfg.HTTP, httpx.Middleware(registerRoutes(pool)))
+}
+
+func registerRoutes(pool *pgxpool.Pool) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /livez", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+
+		if err := pool.Ping(ctx); err != nil {
+			slog.ErrorContext(ctx, "database is not reachable", "error", err)
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		w.WriteHeader(http.StatusOK)
 	})
 	return mux

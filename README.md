@@ -116,6 +116,9 @@ The metric to watch is `outbox_oldest_unsent_seconds`. If it keeps growing, even
 ## Development
 
 ```sh
+cp .env.example .env
+make up      # start PostgreSQL in Docker
+make migrate # apply the database migrations
 make run     # run the service locally
 make test    # run all tests (needs Docker)
 make lint    # run the linter
@@ -126,6 +129,7 @@ make lint    # run the linter
 | Decision | Reason |
 |---|---|
 | Standard `net/http` router | It supports methods and path parameters, so no framework is needed |
+| Migrations are a separate command, run by the deployment | They finish before the new version starts, and the service needs no rights to change tables |
 | Outbox table instead of writing to Kafka directly | A crash between the two writes would lose events |
 | One active relay, even with several replicas | Keeps events in order. A PostgreSQL lock picks the active one |
 | Relay retries a failed event before sending later ones | Skipping it would break the order for that company |
@@ -139,5 +143,6 @@ make lint    # run the linter
 - Any authenticated user can change any company.
 - Reading a company is public.
 - The server generates company IDs.
+- A company has at most 10 million employees.
 
 **Possible next steps.** A secrets manager such as HashiCorp Vault to store, rotate and audit access to the production secrets, refresh tokens and logout, roles, login rate limiting (expected at the gateway for now), tracing with OpenTelemetry, and archiving old outbox rows.

@@ -10,3 +10,8 @@ http:
   write_timeout: 10s
   idle_timeout: 60s
   shutdown_timeout: 15s # graceful time window for running requests before the service exits
+
+# The database URL is a secret, so it is read only from DATABASE_URL.
+database:
+  max_conns: 10
+  query_timeout: 5s
