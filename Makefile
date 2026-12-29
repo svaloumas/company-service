@@ -23,6 +23,10 @@ up: ## Start PostgreSQL in Docker
 down: ## Stop PostgreSQL and keep its data
 	docker compose down
 
+.PHONY: reset
+reset: ## Stop PostgreSQL and delete its data
+	docker compose down --volumes
+
 .PHONY: migrate
 migrate: ## Apply the database migrations
 	$(LOAD_ENV) go run ./cmd/company-service migrate

@@ -120,6 +120,7 @@ cp .env.example .env
 make up      # start PostgreSQL in Docker
 make migrate # apply the database migrations
 make run     # run the service locally
+make reset   # stop PostgreSQL and delete its data
 make test    # run all tests (needs Docker)
 make lint    # run the linter
 ```
