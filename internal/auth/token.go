@@ -43,15 +43,19 @@ func (t *Tokens) TTL() time.Duration {
 	return t.cfg.TTL
 }
 
-// Verify returns an error if the token was not issued by this service, was
-// changed or has expired.
-func (t *Tokens) Verify(token string) error {
-	_, err := jwt.ParseWithClaims(token, &jwt.RegisteredClaims{},
+// Verify returns the ID of the user. It returns an error if the token was not
+// issued by this service, was changed or has expired.
+func (t *Tokens) Verify(token string) (userID string, err error) {
+	var claims jwt.RegisteredClaims
+	_, err = jwt.ParseWithClaims(token, &claims,
 		func(*jwt.Token) (any, error) { return []byte(t.cfg.Secret), nil },
 		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
 		jwt.WithIssuer(t.cfg.Issuer),
 		jwt.WithAudience(t.cfg.Audience),
 		jwt.WithExpirationRequired(),
 	)
-	return err
+	if err != nil {
+		return "", err
+	}
+	return claims.Subject, nil
 }

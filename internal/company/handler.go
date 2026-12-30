@@ -3,6 +3,7 @@ package company
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -49,6 +50,8 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	// The path of the other requests has the ID already, so the log shows it.
+	slog.InfoContext(r.Context(), "company created", "company_id", c.ID)
 	w.Header().Set("Location", basePath+"/"+c.ID.String())
 	writeCompany(w, http.StatusCreated, c)
 }

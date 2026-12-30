@@ -12,7 +12,8 @@ import (
 // does not learn why a token is rejected, the reason goes to the logs.
 func (s *Service) Authenticate(next http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if err := s.tokens.Verify(bearerToken(r)); err != nil {
+		userID, err := s.tokens.Verify(bearerToken(r))
+		if err != nil {
 			slog.InfoContext(r.Context(), "access token rejected", "reason", err)
 			w.Header().Set("WWW-Authenticate", "Bearer")
 			httpx.WriteProblem(w, httpx.Problem{
@@ -21,6 +22,7 @@ func (s *Service) Authenticate(next http.HandlerFunc) http.Handler {
 			})
 			return
 		}
+		httpx.SetUserID(r.Context(), userID)
 		next(w, r)
 	})
 }

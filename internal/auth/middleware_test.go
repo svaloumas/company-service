@@ -1,6 +1,9 @@
 package auth
 
 import (
+	"bytes"
+	"encoding/json/v2"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -9,6 +12,8 @@ import (
 	"uuid"
 
 	"github.com/golang-jwt/jwt/v5"
+
+	"github.com/svaloumas/company-service/internal/httpx"
 )
 
 func TestAuthenticate(t *testing.T) {
@@ -92,5 +97,35 @@ func TestAuthenticate(t *testing.T) {
 				t.Errorf("WWW-Authenticate: got %q, want Bearer", got)
 			}
 		})
+	}
+}
+
+func TestLogOfARequestHasTheUserOfTheToken(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	defer slog.SetDefault(previous)
+	slog.SetDefault(slog.New(httpx.LogHandler{Handler: slog.NewJSONHandler(&logs, nil)}))
+
+	service := newTestService(t, fakeRepository{})
+	userID := uuid.New()
+	token, err := service.tokens.Issue(userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	handler := service.Authenticate(func(http.ResponseWriter, *http.Request) {})
+	httpx.Middleware(handler, time.Second).ServeHTTP(httptest.NewRecorder(), req)
+
+	var line struct {
+		Message string `json:"msg"`
+		UserID  string `json:"user_id"`
+	}
+	if err := json.Unmarshal(logs.Bytes(), &line); err != nil {
+		t.Fatalf("decode %q: %v", logs.String(), err)
+	}
+	if line.Message != "http request" || line.UserID != userID.String() {
+		t.Errorf("got %+v, want the http request line with user %s", line, userID)
 	}
 }

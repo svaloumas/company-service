@@ -92,7 +92,7 @@ curl -X PATCH localhost:8080/api/v1/companies/<id> \
 }
 ```
 
-To report a problem, include the `X-Request-ID` header of the response. It leads to the matching log lines.
+To report a problem, include the `X-Request-ID` header of the response. It leads to the matching log lines. For a logged in user these also have the `user_id`, so they show who changed a company.
 
 ## Internal structure
 

@@ -5,22 +5,35 @@ import (
 	"log/slog"
 )
 
-type requestIDKey struct{}
+type requestInfoKey struct{}
 
-func contextWithRequestID(ctx context.Context, id string) context.Context {
-	return context.WithValue(ctx, requestIDKey{}, id)
+type requestInfo struct {
+	requestID string
+	userID    string
 }
 
-// LogHandler adds the request ID to every log line written with the context
-// of a request, for example with slog.InfoContext.
+func contextWithRequestID(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, requestInfoKey{}, &requestInfo{requestID: id})
+}
+
+// SetUserID adds the user to the log lines of the request that ctx belongs to.
+func SetUserID(ctx context.Context, id string) {
+	if info, ok := ctx.Value(requestInfoKey{}).(*requestInfo); ok {
+		info.userID = id
+	}
+}
+
 type LogHandler struct {
 	slog.Handler
 }
 
 // Handle implements slog.Handler.
 func (h LogHandler) Handle(ctx context.Context, record slog.Record) error {
-	if id, ok := ctx.Value(requestIDKey{}).(string); ok {
-		record.AddAttrs(slog.String("request_id", id))
+	if info, ok := ctx.Value(requestInfoKey{}).(*requestInfo); ok {
+		record.AddAttrs(slog.String("request_id", info.requestID))
+		if info.userID != "" {
+			record.AddAttrs(slog.String("user_id", info.userID))
+		}
 	}
 	return h.Handler.Handle(ctx, record)
 }
