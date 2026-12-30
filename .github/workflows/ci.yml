@@ -28,8 +28,16 @@ jobs:
       - uses: actions/checkout@v7
       # These values are for development only, not secrets.
       - run: cp .env.example .env
-      - run: make up
       - run: make test
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: cp .env.example .env
+      # Builds the production image and waits until the service is ready.
+      - run: make up
       - name: Show the logs of the containers
         if: failure()
         run: docker compose logs
