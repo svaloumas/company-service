@@ -92,8 +92,3 @@ func (r *statusRecorder) Write(b []byte) (int, error) {
 	r.wroteHeader = true // without WriteHeader the status is 200
 	return r.ResponseWriter.Write(b)
 }
-
-// Unwrap lets http.ResponseController reach the original writer.
-func (r *statusRecorder) Unwrap() http.ResponseWriter {
-	return r.ResponseWriter
-}
