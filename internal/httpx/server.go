@@ -47,7 +47,7 @@ func serve(ctx context.Context, cfg config.HTTP, ln net.Listener, handler http.H
 	defer cancel()
 
 	if err := srv.Shutdown(shutdownCtx); err != nil {
-		_ = srv.Close() // drain the requests that did not finish in time
+		_ = srv.Close() // cut off the requests that did not finish in time
 		return fmt.Errorf("failed to shut down http server: %w", err)
 	}
 

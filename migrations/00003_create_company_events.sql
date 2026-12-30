@@ -4,7 +4,7 @@ CREATE TABLE company_events (
     id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, -- the order for sending
     event_id     uuid NOT NULL,                                   -- consumers can spot duplicates by this field
     company_id   uuid NOT NULL,
-    payload      jsonb NOT NULL, 
+    payload      jsonb NOT NULL,
     created_at   timestamptz NOT NULL DEFAULT now(),
     published_at timestamptz
 );
