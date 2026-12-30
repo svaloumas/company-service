@@ -1,0 +1,303 @@
+openapi: 3.0.3
+info:
+  title: Company Service
+  version: "1"
+  description: |
+    Create, read, update and delete companies.
+
+    Every response has an `X-Request-ID` header. Include it when you report a problem.
+
+servers:
+  - url: http://localhost:8080/api/v1
+
+tags:
+  - name: Login
+  - name: Companies
+
+paths:
+  /login:
+    post:
+      tags: [Login]
+      operationId: login
+      summary: Get an access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Login" }
+      responses:
+        "200":
+          description: The access token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Token" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401":
+          description: The email or the password is wrong
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "413": { $ref: "#/components/responses/BodyTooLarge" }
+        default: { $ref: "#/components/responses/UnexpectedError" }
+
+  /companies:
+    post:
+      tags: [Companies]
+      operationId: createCompany
+      summary: Create a company
+      security: [accessToken: []]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewCompany" }
+      responses:
+        "201":
+          description: The new company
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Location:
+              description: Path of the new company
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Company" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/NameTaken" }
+        "413": { $ref: "#/components/responses/BodyTooLarge" }
+        "422": { $ref: "#/components/responses/InvalidFields" }
+        default: { $ref: "#/components/responses/UnexpectedError" }
+
+  /companies/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+
+    get:
+      tags: [Companies]
+      operationId: getCompany
+      summary: Read a company
+      responses:
+        "200": { $ref: "#/components/responses/Company" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/UnexpectedError" }
+
+    patch:
+      tags: [Companies]
+      operationId: patchCompany
+      summary: Update some fields of a company
+      description: |
+        Fields that are left out stay unchanged. If nothing changes, the company keeps its version.
+      security: [accessToken: []]
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CompanyPatch" }
+      responses:
+        "200": { $ref: "#/components/responses/Company" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/NameTaken" }
+        "412": { $ref: "#/components/responses/VersionChanged" }
+        "413": { $ref: "#/components/responses/BodyTooLarge" }
+        "422": { $ref: "#/components/responses/InvalidFields" }
+        default: { $ref: "#/components/responses/UnexpectedError" }
+
+    delete:
+      tags: [Companies]
+      operationId: deleteCompany
+      summary: Delete a company
+      security: [accessToken: []]
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: The company is deleted
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412": { $ref: "#/components/responses/VersionChanged" }
+        default: { $ref: "#/components/responses/UnexpectedError" }
+
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    IfMatch:
+      name: If-Match
+      in: header
+      description: |
+        The `ETag` of the company. The request succeeds only if the company still has this version.
+        Without this header, or with `*`, any version is accepted.
+      schema:
+        type: string
+        pattern: '^(\*|"[0-9]+")$'
+        example: '"3"'
+
+  headers:
+    ETag:
+      description: The version of the company, in quotes
+      schema:
+        type: string
+        example: '"3"'
+
+  schemas:
+    Login:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string, example: stef@example.com }
+        password: { type: string, format: password }
+
+    Token:
+      type: object
+      required: [access_token, token_type, expires_in]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, enum: [Bearer] }
+        expires_in: { type: integer, description: Seconds until the token expires, example: 900 }
+
+    Name:
+      type: string
+      minLength: 1
+      maxLength: 15
+      description: |
+        Unique among the companies that are not deleted, ignoring case. Spaces around it are removed.
+        Control characters are not allowed.
+      example: test-company
+
+    Description:
+      type: string
+      nullable: true
+      maxLength: 3000
+      description: Can be empty. Null is the same as empty.
+
+    Employees:
+      type: integer
+      minimum: 0
+      maximum: 10000000
+      example: 10
+
+    Type:
+      type: string
+      enum: [Corporations, NonProfit, Cooperative, Sole Proprietorship]
+
+    NewCompany:
+      type: object
+      additionalProperties: false
+      required: [name, employees, registered, type]
+      properties:
+        name: { $ref: "#/components/schemas/Name" }
+        description: { $ref: "#/components/schemas/Description" }
+        employees: { $ref: "#/components/schemas/Employees" }
+        registered: { type: boolean }
+        type: { $ref: "#/components/schemas/Type" }
+
+    CompanyPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { $ref: "#/components/schemas/Name" }
+        description: { $ref: "#/components/schemas/Description" }
+        employees: { $ref: "#/components/schemas/Employees" }
+        registered: { type: boolean }
+        type: { $ref: "#/components/schemas/Type" }
+      example:
+        employees: 12
+
+    Company:
+      type: object
+      required: [id, name, description, employees, registered, type, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, example: test-company }
+        description: { type: string }
+        employees: { type: integer, example: 10 }
+        registered: { type: boolean }
+        type: { $ref: "#/components/schemas/Type" }
+        version: { type: integer, format: int64, description: Goes up by one with every change, example: 3 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    Problem:
+      description: The format of every error (RFC 9457)
+      type: object
+      required: [title, status]
+      properties:
+        title: { type: string, example: Unprocessable Entity }
+        status: { type: integer, example: 422 }
+        detail: { type: string, example: some fields are invalid }
+        errors:
+          description: The invalid fields, only with a 422
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string, example: name }
+              message: { type: string, example: is required }
+
+  responses:
+    Company:
+      description: The company
+      headers:
+        ETag: { $ref: "#/components/headers/ETag" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Company" }
+    BadRequest:
+      description: The request could not be understood, for example because of invalid JSON or an unknown field
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Unauthorized:
+      description: The access token is missing, invalid or expired
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, enum: [Bearer] }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotFound:
+      description: The company does not exist or is deleted
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NameTaken:
+      description: Another company has the same name
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    VersionChanged:
+      description: The company has changed since the version in `If-Match`
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    BodyTooLarge:
+      description: The body has more than 64 KiB
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    InvalidFields:
+      description: Some fields break a rule. The response lists all of them.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    UnexpectedError:
+      description: Something went wrong (500) or the request took too long (503)
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
