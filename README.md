@@ -176,4 +176,17 @@ To debug the service outside Docker, use the variables in `.env` and another por
 - The server generates company IDs.
 - A company has at most 10 million employees.
 
-**Possible next steps.** A secrets manager such as HashiCorp Vault to store, rotate and audit access to the production secrets, TLS and authentication for Kafka, refresh tokens and logout, roles, login rate limiting, more metrics, tracing with OpenTelemetry, profiling with `net/http/pprof` on an internal port, and archiving old outbox rows.
+**Possible next steps.** For production:
+
+- A release pipeline that publishes the image and deploys it, with a protected `main` branch and its own secrets
+- A secrets manager, such as HashiCorp Vault, to store, rotate and audit access to the secrets
+- TLS and authentication for Kafka
+- Login rate limiting
+- More metrics, and tracing with OpenTelemetry
+- Profiling with `net/http/pprof` on an internal port
+- Archiving old outbox rows
+
+For the API:
+
+- Refresh tokens and logout
+- Roles, to limit who can change companies
