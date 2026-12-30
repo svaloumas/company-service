@@ -161,6 +161,8 @@ func TestPostgresRepository(t *testing.T) {
 			t.Errorf("got name %q, employees %d, version %d, want renamed, 50, 3", got.Name, got.Employees, got.Version)
 		}
 	})
+
+	testEvents(t, pool)
 }
 
 func wantStored(t *testing.T, repo *PostgresRepository, want Company) {

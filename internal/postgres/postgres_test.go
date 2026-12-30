@@ -28,7 +28,7 @@ func TestPostgres(t *testing.T) {
 
 	t.Run("several processes can migrate at the same time", func(t *testing.T) {
 		// Undo the migration, so that all of them find it pending.
-		if _, err := pool.Exec(t.Context(), "DROP TABLE companies, users; DELETE FROM goose_db_version WHERE version_id > 0"); err != nil {
+		if _, err := pool.Exec(t.Context(), "DROP TABLE companies, users, company_events; DELETE FROM goose_db_version WHERE version_id > 0"); err != nil {
 			t.Fatal(err)
 		}
 

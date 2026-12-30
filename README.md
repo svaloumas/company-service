@@ -101,9 +101,8 @@ Events go to the `company.events` topic as `company.created`, `company.updated` 
 {
   "event_id": "0199b1f0-...",
   "type": "company.updated",
-  "version": 4,
   "occurred_at": "2026-01-15T10:00:00Z",
-  "company": { "id": "0199b1e2-...", "name": "test-company", "...": "..." }
+  "company": { "id": "0199b1e2-...", "version": 4, "name": "test-company", "...": "..." }
 }
 ```
 

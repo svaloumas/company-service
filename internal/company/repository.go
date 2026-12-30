@@ -30,11 +30,22 @@ func NewPostgresRepository(pool *pgxpool.Pool) *PostgresRepository {
 
 // Create creates a new company in the repository.
 func (r *PostgresRepository) Create(ctx context.Context, c Company) (Company, error) {
-	return queryCompany(ctx, r.pool, `
-		INSERT INTO companies (id, name, description, employees, registered, type)
-		VALUES ($1, $2, nullif($3, ''), $4, $5, $6)
-		RETURNING `+columns,
-		c.ID, c.Name, c.Description, c.Employees, c.Registered, c.Type)
+	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		var err error
+		c, err = queryCompany(ctx, tx, `
+			INSERT INTO companies (id, name, description, employees, registered, type)
+			VALUES ($1, $2, nullif($3, ''), $4, $5, $6)
+			RETURNING `+columns,
+			c.ID, c.Name, c.Description, c.Employees, c.Registered, c.Type)
+		if err != nil {
+			return err
+		}
+		return insertEvent(ctx, tx, eventCreated, c)
+	})
+	if err != nil {
+		return Company{}, err
+	}
+	return c, nil
 }
 
 // Get retrieves a company by its ID from the repository.
@@ -70,7 +81,10 @@ func (r *PostgresRepository) Update(
 			WHERE id = $1
 			RETURNING `+columns,
 			id, c.Name, c.Description, c.Employees, c.Registered, c.Type)
-		return err
+		if err != nil {
+			return err
+		}
+		return insertEvent(ctx, tx, eventUpdated, c)
 	})
 	if err != nil {
 		return Company{}, err
@@ -80,17 +94,17 @@ func (r *PostgresRepository) Update(
 
 // Delete marks a company as deleted in the repository.
 func (r *PostgresRepository) Delete(ctx context.Context, id uuid.UUID) error {
-	result, err := r.pool.Exec(ctx, `
-		UPDATE companies
-		SET deleted_at = clock_timestamp(), updated_at = clock_timestamp(), version = version + 1
-		WHERE id = $1 AND deleted_at IS NULL`, id)
-	if err != nil {
-		return fmt.Errorf("delete company: %w", err)
-	}
-	if result.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		c, err := queryCompany(ctx, tx, `
+			UPDATE companies
+			SET deleted_at = clock_timestamp(), updated_at = clock_timestamp(), version = version + 1
+			WHERE id = $1 AND deleted_at IS NULL
+			RETURNING `+columns, id)
+		if err != nil {
+			return err
+		}
+		return insertEvent(ctx, tx, eventDeleted, c)
+	})
 }
 
 // querier is implemented by both a pool and a transaction.
