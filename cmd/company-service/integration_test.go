@@ -23,7 +23,6 @@ import (
 	"github.com/svaloumas/company-service/internal/postgres/pgtest"
 )
 
-// kafkaBroker is the Kafka of "make up". TEST_KAFKA_BROKER can point to another.
 var kafkaBroker = cmp.Or(os.Getenv("TEST_KAFKA_BROKER"), "localhost:9092")
 
 const (

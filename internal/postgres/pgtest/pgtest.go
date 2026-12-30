@@ -18,12 +18,11 @@ import (
 	"github.com/svaloumas/company-service/internal/postgres"
 )
 
-// defaultURL is the database of "make up", with the values of .env.example.
 const defaultURL = "postgres://company:company@localhost:5432/company?sslmode=disable" //nolint:gosec // local development only
 
-// Start creates a new database in the PostgreSQL of "make up", applies the
-// migrations and returns a pool with its settings. The database is dropped when
-// the test ends. TEST_DATABASE_URL can point to a different PostgreSQL.
+// Start creates a new database, applies the migrations and returns a pool with
+// its settings. The database is dropped when the test ends. "make test" sets
+// TEST_DATABASE_URL, because PostgreSQL has another address inside Docker.
 func Start(t *testing.T) (*pgxpool.Pool, config.Database) {
 	t.Helper()
 
