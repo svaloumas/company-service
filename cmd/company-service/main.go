@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/svaloumas/company-service/internal/auth"
 	"github.com/svaloumas/company-service/internal/company"
@@ -66,6 +68,7 @@ func serve(ctx context.Context, cfg config.Config) error {
 		return err
 	}
 	defer pool.Close()
+	prometheus.MustRegister(outbox.NewOldestUnsentMetric(pool))
 
 	authService, err := newAuthService(pool, cfg)
 	if err != nil {
@@ -140,6 +143,8 @@ func registerRoutes(pool *pgxpool.Pool, authService *auth.Service) http.Handler 
 		}
 		w.WriteHeader(http.StatusOK)
 	})
+
+	mux.Handle("GET /metrics", promhttp.Handler())
 
 	auth.NewHandler(authService).Register(mux)
 

@@ -127,7 +127,17 @@ These paths are for the platform. In production, the gateway should expose only 
 
 `/livez` does not check PostgreSQL, because restarting the service would not fix a database problem. `/readyz` does, so traffic stops until the database is back. Neither checks Kafka, because events wait in the outbox while it is down.
 
-The metric to watch is `outbox_oldest_unsent_seconds`. If it keeps growing, events are not reaching Kafka.
+The service adds one metric of its own, `outbox_oldest_unsent_seconds`: the age of the oldest event that is still waiting. If it keeps growing, events are not reaching Kafka. It is `NaN` while PostgreSQL is down.
+
+It comes before any other metric because this problem is otherwise easy to miss. The outbox hides it from the clients: requests still succeed and `/readyz` stays green while no event is sent. Other problems already show up in the responses, the health checks or the request logs.
+
+An example alert for Prometheus:
+
+```yaml
+- alert: CompanyEventsNotSent
+  expr: max(outbox_oldest_unsent_seconds) > 300
+  for: 1m
+```
 
 ## Development
 
@@ -164,4 +174,4 @@ make lint    # run the linter
 - The server generates company IDs.
 - A company has at most 10 million employees.
 
-**Possible next steps.** A secrets manager such as HashiCorp Vault to store, rotate and audit access to the production secrets, TLS and authentication for Kafka, refresh tokens and logout, roles, login rate limiting, tracing with OpenTelemetry, profiling with `net/http/pprof` on an internal port, and archiving old outbox rows.
+**Possible next steps.** A secrets manager such as HashiCorp Vault to store, rotate and audit access to the production secrets, TLS and authentication for Kafka, refresh tokens and logout, roles, login rate limiting, more metrics, tracing with OpenTelemetry, profiling with `net/http/pprof` on an internal port, and archiving old outbox rows.

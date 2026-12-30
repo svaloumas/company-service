@@ -39,12 +39,12 @@ func withLogging(next http.Handler) http.Handler {
 	})
 }
 
-// logLevel quiets successful health checks out of the normal logs
+// logLevel quiets successful health checks and metrics out of the normal logs
 func logLevel(path string, status int) slog.Level {
 	switch {
 	case status >= http.StatusInternalServerError:
 		return slog.LevelError
-	case path == "/livez" || path == "/readyz":
+	case path == "/livez" || path == "/readyz" || path == "/metrics":
 		return slog.LevelDebug
 	default:
 		return slog.LevelInfo

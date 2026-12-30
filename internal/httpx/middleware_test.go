@@ -112,6 +112,7 @@ func TestLogLevel(t *testing.T) {
 		{"/companies", 500, slog.LevelError},
 		{"/livez", 200, slog.LevelDebug},
 		{"/readyz", 200, slog.LevelDebug},
+		{"/metrics", 200, slog.LevelDebug},
 		{"/readyz", 503, slog.LevelError},
 	}
 	for _, tt := range tests {
