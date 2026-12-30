@@ -133,11 +133,11 @@ The metric to watch is `outbox_oldest_unsent_seconds`. If it keeps growing, even
 
 ```sh
 cp .env.example .env
-make up      # start PostgreSQL in Docker
+make up      # start PostgreSQL and Kafka in Docker
 make migrate # apply the database migrations
 make run     # run the service locally
 make create-user EMAIL=stef@example.com
-make reset   # stop PostgreSQL and delete its data
+make reset   # stop them and delete all data
 make test    # run all tests (needs Docker)
 make lint    # run the linter
 ```
@@ -152,6 +152,7 @@ make lint    # run the linter
 | One active relay, even with several replicas | Keeps events in order. A PostgreSQL lock picks the active one |
 | Relay retries a failed event before sending later ones | Skipping it would break the order for that company |
 | Outbox rows are kept after publishing | They are the history of changes |
+| The deployment creates the Kafka topic | Its partitions and replicas depend on the environment |
 | Soft delete | Keeps the last state of a company. Its name can be used again |
 | Names are unique ignoring case | `Test` and `test` would confuse users |
 | `If-Match` is optional | Simple clients stay simple, careful ones get protection |
@@ -163,4 +164,4 @@ make lint    # run the linter
 - The server generates company IDs.
 - A company has at most 10 million employees.
 
-**Possible next steps.** A secrets manager such as HashiCorp Vault to store, rotate and audit access to the production secrets, refresh tokens and logout, roles, login rate limiting (expected at the gateway for now), tracing with OpenTelemetry, profiling with `net/http/pprof` on an internal port, and archiving old outbox rows.
+**Possible next steps.** A secrets manager such as HashiCorp Vault to store, rotate and audit access to the production secrets, TLS and authentication for Kafka, refresh tokens and logout, roles, login rate limiting, tracing with OpenTelemetry, profiling with `net/http/pprof` on an internal port, and archiving old outbox rows.

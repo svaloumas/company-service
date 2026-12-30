@@ -16,15 +16,15 @@ run: ## Run the service locally
 	$(LOAD_ENV) go run ./cmd/company-service serve
 
 .PHONY: up
-up: ## Start PostgreSQL in Docker
+up: ## Start PostgreSQL and Kafka in Docker
 	docker compose up -d --wait
 
 .PHONY: down
-down: ## Stop PostgreSQL and keep its data
+down: ## Stop them and keep the PostgreSQL data
 	docker compose down
 
 .PHONY: reset
-reset: ## Stop PostgreSQL and delete its data
+reset: ## Stop them and delete all data
 	docker compose down --volumes
 
 .PHONY: migrate

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -28,6 +29,9 @@ jwt:
   issuer: test-issuer
   audience: test-audience
   ttl: 15m
+kafka:
+  brokers: ["localhost:9092"]
+  topic: test-topic
 `
 
 const (
@@ -70,13 +74,17 @@ func TestLoad(t *testing.T) {
 			Audience: "test-audience",
 			TTL:      15 * time.Minute,
 		},
+		Kafka: Kafka{
+			Brokers: []string{"localhost:9092"},
+			Topic:   "test-topic",
+		},
 	}
 
 	got, err := Load(writeFile(t, validConfigFile))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
@@ -148,6 +156,7 @@ func TestLoadErrors(t *testing.T) {
 				"http.idle_timeout", "http.request_timeout", "http.shutdown_timeout",
 				"DATABASE_URL", "database.max_conns", "database.query_timeout",
 				"JWT_SECRET", "jwt.issuer", "jwt.audience", "jwt.ttl",
+				"kafka.brokers", "kafka.topic",
 			},
 		},
 	}

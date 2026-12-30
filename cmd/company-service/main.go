@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/svaloumas/company-service/internal/company"
 	"github.com/svaloumas/company-service/internal/config"
 	"github.com/svaloumas/company-service/internal/httpx"
+	"github.com/svaloumas/company-service/internal/outbox"
 	"github.com/svaloumas/company-service/internal/postgres"
 )
 
@@ -69,6 +71,23 @@ func serve(ctx context.Context, cfg config.Config) error {
 	if err != nil {
 		return err
 	}
+
+	publisher, err := outbox.NewKafkaPublisher(cfg.Kafka)
+	if err != nil {
+		return err
+	}
+	defer publisher.Close()
+
+	// The relay stops together with the server. Wait for it, so that it can save
+	// its progress before the connections close.
+	ctx, stop := context.WithCancel(ctx)
+	var relay sync.WaitGroup
+	relay.Go(func() { outbox.NewRelay(pool, publisher).Run(ctx) })
+	defer func() {
+		stop()
+		relay.Wait()
+	}()
+
 	return httpx.Run(ctx, cfg.HTTP, httpx.Middleware(registerRoutes(pool, authService), cfg.HTTP.RequestTimeout))
 }
 

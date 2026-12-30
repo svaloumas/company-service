@@ -19,6 +19,7 @@ type Config struct {
 	HTTP     HTTP     `yaml:"http" envPrefix:"HTTP_"`
 	Database Database `yaml:"database" envPrefix:"DATABASE_"`
 	JWT      JWT      `yaml:"jwt" envPrefix:"JWT_"`
+	Kafka    Kafka    `yaml:"kafka" envPrefix:"KAFKA_"`
 }
 
 // Log holds the logging settings.
@@ -52,6 +53,12 @@ type JWT struct {
 }
 
 const minSecretBytes = 32
+
+// Kafka holds the settings for sending events.
+type Kafka struct {
+	Brokers []string `yaml:"brokers" env:"BROKERS"` // comma-separated
+	Topic   string   `yaml:"topic" env:"TOPIC"`
+}
 
 // Load reads the settings from the file at path, applies the environment
 // variables on top and validates the result.
@@ -120,6 +127,13 @@ func (c Config) validate() error {
 	}
 	if c.JWT.Audience == "" {
 		errs = append(errs, errors.New("jwt.audience: must be set"))
+	}
+
+	if len(c.Kafka.Brokers) == 0 {
+		errs = append(errs, errors.New("kafka.brokers: must have at least one address"))
+	}
+	if c.Kafka.Topic == "" {
+		errs = append(errs, errors.New("kafka.topic: must be set"))
 	}
 
 	return errors.Join(errs...)

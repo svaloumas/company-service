@@ -22,3 +22,7 @@ jwt:
   issuer: company-service
   audience: company-service
   ttl: 15m
+
+kafka:
+  brokers: ["localhost:9092"]
+  topic: company.events
