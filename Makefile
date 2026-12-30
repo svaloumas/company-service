@@ -5,7 +5,7 @@ LOAD_ENV = set -a; [ ! -f .env ] || . ./.env; set +a;
 
 .PHONY: help
 help: ## Show the available commands
-	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-8s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-11s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 .PHONY: build
 build: ## Build the binary into bin/
@@ -30,6 +30,10 @@ reset: ## Stop PostgreSQL and delete its data
 .PHONY: migrate
 migrate: ## Apply the database migrations
 	$(LOAD_ENV) go run ./cmd/company-service migrate
+
+.PHONY: create-user
+create-user: ## Create a user, for example: make create-user EMAIL=stef@example.com
+	@$(LOAD_ENV) go run ./cmd/company-service create-user --email "$(EMAIL)"
 
 .PHONY: test
 test: ## Run all tests with the race detector

@@ -17,11 +17,13 @@ This starts PostgreSQL, Kafka, the service on `http://localhost:8080`, and appli
 
 The full request and response schemas are in [openapi.yaml](openapi.yaml).
 
-**1. Create a user.** There is no public registration, so users are added from the command line. The password is read from standard input.
+**1. Create a user.** There is no public registration, so users are added from the command line. The password needs at least 12 characters. It is read from standard input and is visible while you type.
 
 ```sh
 docker compose run --rm app create-user --email stef@example.com
 ```
+
+This command is meant for development. A real product would have a create user endpoint or use an identity provider.
 
 **2. Log in.** The token is valid for 15 minutes.
 
@@ -122,6 +124,8 @@ Settings live in `config.yaml` and can be overridden with environment variables,
 | `/readyz` | The service can reach PostgreSQL |
 | `/metrics` | Prometheus metrics |
 
+These paths are for the platform. In production, the gateway should expose only `/api/`.
+
 `/livez` does not check PostgreSQL, because restarting the service would not fix a database problem. `/readyz` does, so traffic stops until the database is back. Neither checks Kafka, because events wait in the outbox while it is down.
 
 The metric to watch is `outbox_oldest_unsent_seconds`. If it keeps growing, events are not reaching Kafka.
@@ -133,6 +137,7 @@ cp .env.example .env
 make up      # start PostgreSQL in Docker
 make migrate # apply the database migrations
 make run     # run the service locally
+make create-user EMAIL=stef@example.com
 make reset   # stop PostgreSQL and delete its data
 make test    # run all tests (needs Docker)
 make lint    # run the linter
@@ -159,4 +164,4 @@ make lint    # run the linter
 - The server generates company IDs.
 - A company has at most 10 million employees.
 
-**Possible next steps.** A secrets manager such as HashiCorp Vault to store, rotate and audit access to the production secrets, refresh tokens and logout, roles, login rate limiting (expected at the gateway for now), tracing with OpenTelemetry, and archiving old outbox rows.
+**Possible next steps.** A secrets manager such as HashiCorp Vault to store, rotate and audit access to the production secrets, refresh tokens and logout, roles, login rate limiting (expected at the gateway for now), tracing with OpenTelemetry, profiling with `net/http/pprof` on an internal port, and archiving old outbox rows.

@@ -16,3 +16,9 @@ http:
 database:
   max_conns: 10
   query_timeout: 5s
+
+# The key that signs the tokens is a secret, so it is read only from JWT_SECRET.
+jwt:
+  issuer: company-service
+  audience: company-service
+  ttl: 15m

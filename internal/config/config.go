@@ -18,6 +18,7 @@ type Config struct {
 	Log      Log      `yaml:"log" envPrefix:"LOG_"`
 	HTTP     HTTP     `yaml:"http" envPrefix:"HTTP_"`
 	Database Database `yaml:"database" envPrefix:"DATABASE_"`
+	JWT      JWT      `yaml:"jwt" envPrefix:"JWT_"`
 }
 
 // Log holds the logging settings.
@@ -41,6 +42,16 @@ type Database struct {
 	MaxConns     int32         `yaml:"max_conns" env:"MAX_CONNS"`
 	QueryTimeout time.Duration `yaml:"query_timeout" env:"QUERY_TIMEOUT"`
 }
+
+// JWT holds the access token settings.
+type JWT struct {
+	Secret   string        `yaml:"-" env:"SECRET"` // only from the environment
+	Issuer   string        `yaml:"issuer" env:"ISSUER"`
+	Audience string        `yaml:"audience" env:"AUDIENCE"`
+	TTL      time.Duration `yaml:"ttl" env:"TTL"`
+}
+
+const minSecretBytes = 32
 
 // Load reads the settings from the file at path, applies the environment
 // variables on top and validates the result.
@@ -86,6 +97,7 @@ func (c Config) validate() error {
 		{"http.request_timeout", c.HTTP.RequestTimeout},
 		{"http.shutdown_timeout", c.HTTP.ShutdownTimeout},
 		{"database.query_timeout", c.Database.QueryTimeout},
+		{"jwt.ttl", c.JWT.TTL},
 	}
 	for _, t := range timeouts {
 		if t.value <= 0 {
@@ -98,6 +110,16 @@ func (c Config) validate() error {
 	}
 	if c.Database.MaxConns <= 0 {
 		errs = append(errs, errors.New("database.max_conns: must be greater than zero"))
+	}
+
+	if len(c.JWT.Secret) < minSecretBytes {
+		errs = append(errs, fmt.Errorf("JWT_SECRET: must be set in the environment, with at least %d bytes", minSecretBytes))
+	}
+	if c.JWT.Issuer == "" {
+		errs = append(errs, errors.New("jwt.issuer: must be set"))
+	}
+	if c.JWT.Audience == "" {
+		errs = append(errs, errors.New("jwt.audience: must be set"))
 	}
 
 	return errors.Join(errs...)

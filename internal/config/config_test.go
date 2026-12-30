@@ -24,9 +24,16 @@ http:
 database:
   max_conns: 10
   query_timeout: 5s
+jwt:
+  issuer: test-issuer
+  audience: test-audience
+  ttl: 15m
 `
 
-const databaseURL = "postgres://localhost/company"
+const (
+	databaseURL = "postgres://localhost/company"
+	jwtSecret   = "0123456789abcdef0123456789abcdef"
+)
 
 func writeFile(t *testing.T, content string) string {
 	t.Helper()
@@ -40,6 +47,7 @@ func writeFile(t *testing.T, content string) string {
 
 func TestLoad(t *testing.T) {
 	t.Setenv("DATABASE_URL", databaseURL)
+	t.Setenv("JWT_SECRET", jwtSecret)
 
 	want := Config{
 		Log: Log{Level: slog.LevelWarn},
@@ -56,6 +64,12 @@ func TestLoad(t *testing.T) {
 			MaxConns:     10,
 			QueryTimeout: 5 * time.Second,
 		},
+		JWT: JWT{
+			Secret:   jwtSecret,
+			Issuer:   "test-issuer",
+			Audience: "test-audience",
+			TTL:      15 * time.Minute,
+		},
 	}
 
 	got, err := Load(writeFile(t, validConfigFile))
@@ -69,6 +83,7 @@ func TestLoad(t *testing.T) {
 
 func TestLoadEnvironmentOverridesFile(t *testing.T) {
 	t.Setenv("DATABASE_URL", databaseURL)
+	t.Setenv("JWT_SECRET", jwtSecret)
 	t.Setenv("LOG_LEVEL", "debug")
 	t.Setenv("HTTP_ADDR", ":9090")
 	t.Setenv("HTTP_READ_TIMEOUT", "1s")
@@ -115,8 +130,14 @@ func TestLoadErrors(t *testing.T) {
 			wantedErrors: []string{"parse environment", "ReadTimeout"},
 		},
 		{
+			name:         "short jwt secret",
+			file:         validConfigFile,
+			env:          map[string]string{"DATABASE_URL": databaseURL, "JWT_SECRET": jwtSecret[1:]},
+			wantedErrors: []string{"JWT_SECRET"},
+		},
+		{
 			name:         "database url in file",
-			file:         validConfigFile + "  url: postgres://localhost/company\n",
+			file:         strings.Replace(validConfigFile, "  max_conns", "  url: postgres://localhost/company\n  max_conns", 1),
 			wantedErrors: []string{"parse config file", "url"},
 		},
 		{
@@ -126,6 +147,7 @@ func TestLoadErrors(t *testing.T) {
 				"http.addr", "http.read_timeout", "http.write_timeout",
 				"http.idle_timeout", "http.request_timeout", "http.shutdown_timeout",
 				"DATABASE_URL", "database.max_conns", "database.query_timeout",
+				"JWT_SECRET", "jwt.issuer", "jwt.audience", "jwt.ttl",
 			},
 		},
 	}

@@ -2,7 +2,9 @@
 package main
 
 import (
+	"bufio"
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -14,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/svaloumas/company-service/internal/auth"
 	"github.com/svaloumas/company-service/internal/company"
 	"github.com/svaloumas/company-service/internal/config"
 	"github.com/svaloumas/company-service/internal/httpx"
@@ -48,8 +51,10 @@ func run() error {
 		return serve(ctx, cfg)
 	case "migrate":
 		return postgres.Migrate(ctx, cfg.Database.URL)
+	case "create-user":
+		return createUser(ctx, cfg, flag.Args()[1:])
 	default:
-		return fmt.Errorf("unknown command %q, use serve or migrate", command)
+		return fmt.Errorf("unknown command %q, use serve, migrate or create-user", command)
 	}
 }
 
@@ -60,10 +65,47 @@ func serve(ctx context.Context, cfg config.Config) error {
 	}
 	defer pool.Close()
 
-	return httpx.Run(ctx, cfg.HTTP, httpx.Middleware(registerRoutes(pool), cfg.HTTP.RequestTimeout))
+	authService, err := newAuthService(pool, cfg)
+	if err != nil {
+		return err
+	}
+	return httpx.Run(ctx, cfg.HTTP, httpx.Middleware(registerRoutes(pool, authService), cfg.HTTP.RequestTimeout))
 }
 
-func registerRoutes(pool *pgxpool.Pool) http.Handler {
+// createUser adds a user with the password in the first line of the standard input.
+func createUser(ctx context.Context, cfg config.Config, args []string) error {
+	flags := flag.NewFlagSet("create-user", flag.ExitOnError)
+	email := flags.String("email", "", "email of the new user")
+	_ = flags.Parse(args) // exits on error
+
+	fmt.Fprint(os.Stderr, "Password: ")
+	input := bufio.NewScanner(os.Stdin)
+	if !input.Scan() {
+		return errors.Join(errors.New("no password in the standard input"), input.Err())
+	}
+
+	pool, err := postgres.NewPool(ctx, cfg.Database)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	authService, err := newAuthService(pool, cfg)
+	if err != nil {
+		return err
+	}
+	if err := authService.CreateUser(ctx, *email, input.Text()); err != nil {
+		return err
+	}
+	slog.InfoContext(ctx, "user created")
+	return nil
+}
+
+func newAuthService(pool *pgxpool.Pool, cfg config.Config) (*auth.Service, error) {
+	return auth.NewService(auth.NewPostgresRepository(pool), auth.NewTokens(cfg.JWT))
+}
+
+func registerRoutes(pool *pgxpool.Pool, authService *auth.Service) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /livez", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -79,6 +121,8 @@ func registerRoutes(pool *pgxpool.Pool) http.Handler {
 		}
 		w.WriteHeader(http.StatusOK)
 	})
+
+	auth.NewHandler(authService).Register(mux)
 
 	repo := company.NewPostgresRepository(pool)
 	company.NewHandler(company.NewService(repo)).Register(mux)

@@ -21,7 +21,11 @@ func TestHealthChecksWithDatabaseDown(t *testing.T) {
 	}
 	defer pool.Close()
 
-	routes := registerRoutes(pool)
+	authService, err := newAuthService(pool, config.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	routes := registerRoutes(pool, authService)
 	for path, want := range map[string]int{
 		"/livez":  http.StatusOK,
 		"/readyz": http.StatusServiceUnavailable,
