@@ -2,16 +2,31 @@
 
 A REST service to create, read, update and delete companies. It stores data in PostgreSQL and publishes an event to Kafka for every change.
 
-## Quick start
+## Running the project
 
-You need Docker. If you don't have it already, please install it first.
+You need Docker and `make`.
+
+**1. Create the settings file.** The values work as they are for local use.
 
 ```sh
-cp .env.example .env        # then set the secrets inside
+cp .env.example .env
+```
+
+**2. Start everything.** This builds the service, starts it with PostgreSQL and Kafka, and applies the database migrations.
+
+```sh
 make up
 ```
 
-This starts PostgreSQL, Kafka, the service on `http://localhost:8080`, and applies the database migrations.
+The service is ready at `http://localhost:8080` when the command ends. Next, [create a user and a company](#usage).
+
+**Other commands:**
+
+```sh
+make logs    # follow the logs of the service
+make down    # stop everything and keep the data
+make reset   # stop everything and delete all data
+```
 
 ## Usage
 
@@ -142,12 +157,9 @@ An example alert for Prometheus:
 ## Development
 
 ```sh
-make up      # build the service and start everything, also after a code change
-make logs    # follow the logs of the service
-make down    # stop everything and keep the data
-make reset   # stop everything and delete all data
 make test    # run all tests in Docker
 make lint    # run the linter (needs golangci-lint)
+make fmt     # format the code (needs golangci-lint)
 ```
 
 After `make up`, the tests also run without Docker, with `go test ./...` or from an editor. If you changed the PostgreSQL settings in `.env`, set `TEST_DATABASE_URL` too.
