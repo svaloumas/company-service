@@ -28,6 +28,12 @@ func NewPool(ctx context.Context, cfg config.Database) (*pgxpool.Pool, error) {
 	// PostgreSQL cancels any query that takes longer.
 	poolCfg.ConnConfig.RuntimeParams["statement_timeout"] = fmt.Sprintf("%dms", cfg.QueryTimeout.Milliseconds())
 
+	// PostgreSQL ends a transaction, and frees its locks, if the service goes
+	// silent in the middle, for example because its machine is lost. The outbox
+	// relay is silent while it sends events: for up to 30 seconds, plus 10 for the
+	// last one. So this must be more than 40.
+	poolCfg.ConnConfig.RuntimeParams["idle_in_transaction_session_timeout"] = "60s"
+
 	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 	if err != nil {
 		return nil, fmt.Errorf("create database pool: %w", err)

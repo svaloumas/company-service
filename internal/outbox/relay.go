@@ -16,6 +16,11 @@ const (
 	batchSize    = 100
 	pollInterval = time.Second // wait when there is nothing more to send
 
+	// batchTimeout is for a database that does not answer. Sending stops earlier,
+	// because saving the progress needs the rest of that time.
+	maxSendingTime = 30 * time.Second
+	batchTimeout   = time.Minute
+
 	// Wait after a failure. It doubles every time, up to the maximum.
 	minBackoff = 500 * time.Millisecond
 	maxBackoff = 30 * time.Second
@@ -86,7 +91,8 @@ func (r *Relay) publishBatch(ctx context.Context) (sent int, err error) {
 	defer conn.Release()
 
 	// When the service stops, finish the current event and save the progress.
-	workCtx := context.WithoutCancel(ctx)
+	workCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), batchTimeout)
+	defer cancel()
 
 	var ids []int64
 	var publishErr error
@@ -105,8 +111,9 @@ func (r *Relay) publishBatch(ctx context.Context) (sent int, err error) {
 		if err != nil {
 			return err
 		}
+		start := time.Now()
 		for _, e := range events {
-			if ctx.Err() != nil {
+			if ctx.Err() != nil || time.Since(start) > maxSendingTime {
 				break
 			}
 			if err := r.publisher.Publish(workCtx, []byte(e.CompanyID.String()), e.Payload); err != nil {

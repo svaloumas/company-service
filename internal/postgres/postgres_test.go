@@ -43,13 +43,18 @@ func TestPostgres(t *testing.T) {
 		wg.Wait()
 	})
 
-	t.Run("queries have a time limit", func(t *testing.T) {
-		var got string
-		if err := pool.QueryRow(t.Context(), "SHOW statement_timeout").Scan(&got); err != nil {
-			t.Fatal(err)
-		}
-		if got != "5s" {
-			t.Errorf("got %s, want 5s", got)
+	t.Run("queries and silent transactions have a time limit", func(t *testing.T) {
+		for setting, want := range map[string]string{
+			"statement_timeout":                   "5s",
+			"idle_in_transaction_session_timeout": "1min",
+		} {
+			var got string
+			if err := pool.QueryRow(t.Context(), "SELECT current_setting($1)", setting).Scan(&got); err != nil {
+				t.Fatal(err)
+			}
+			if got != want {
+				t.Errorf("%s: got %s, want %s", setting, got, want)
+			}
 		}
 	})
 
