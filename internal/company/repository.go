@@ -116,5 +116,8 @@ func queryCompany(ctx context.Context, db querier, sql string, args ...any) (Com
 	case err != nil:
 		return Company{}, fmt.Errorf("query company: %w", err)
 	}
+
+	// The API always shows UTC, wherever the service runs.
+	c.CreatedAt, c.UpdatedAt = c.CreatedAt.UTC(), c.UpdatedAt.UTC()
 	return c, nil
 }

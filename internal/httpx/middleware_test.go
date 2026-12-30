@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 // captureLogs sends the logs to a buffer until the test ends.
@@ -40,7 +41,7 @@ func send(t *testing.T, path string, handler http.HandlerFunc) *httptest.Respons
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
-	Middleware(handler).ServeHTTP(rec, req)
+	Middleware(handler, time.Second).ServeHTTP(rec, req)
 	return rec
 }
 
@@ -117,5 +118,18 @@ func TestLogLevel(t *testing.T) {
 		if got := logLevel(tt.path, tt.status); got != tt.want {
 			t.Errorf("%s %d: got %v, want %v", tt.path, tt.status, got, tt.want)
 		}
+	}
+}
+
+func TestTimeoutCancelsTheContext(t *testing.T) {
+	handler := Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+		WriteError(w, r, r.Context().Err())
+	}), 10*time.Millisecond)
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("got %d, want %d", rec.Code, http.StatusServiceUnavailable)
 	}
 }

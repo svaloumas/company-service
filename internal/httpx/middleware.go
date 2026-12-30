@@ -1,6 +1,7 @@
 package httpx
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"runtime/debug"
@@ -8,9 +9,10 @@ import (
 	"uuid"
 )
 
-// Middleware adds a request ID, logging and panic recovery to the next handler.
-func Middleware(next http.Handler) http.Handler {
-	return withRequestID(withLogging(withRecovery(next)))
+// Middleware adds a request ID, logging, panic recovery and a time limit to the
+// next handler.
+func Middleware(next http.Handler, timeout time.Duration) http.Handler {
+	return withRequestID(withLogging(withRecovery(withTimeout(next, timeout))))
 }
 
 func withRequestID(next http.Handler) http.Handler {
@@ -55,10 +57,19 @@ func withRecovery(next http.Handler) http.Handler {
 			if p := recover(); p != nil {
 				slog.ErrorContext(r.Context(), "panic in http handler",
 					"panic", p, "stack", string(debug.Stack()))
-				http.Error(w, "internal server error", http.StatusInternalServerError)
+				WriteProblem(w, Problem{Status: http.StatusInternalServerError})
 			}
 		}()
 		next.ServeHTTP(w, r)
+	})
+}
+
+// withTimeout cancels the context of a request that is still running after timeout.
+func withTimeout(next http.Handler, timeout time.Duration) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), timeout)
+		defer cancel()
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 

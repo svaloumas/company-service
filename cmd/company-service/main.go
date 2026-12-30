@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/svaloumas/company-service/internal/company"
 	"github.com/svaloumas/company-service/internal/config"
 	"github.com/svaloumas/company-service/internal/httpx"
 	"github.com/svaloumas/company-service/internal/postgres"
@@ -59,7 +60,7 @@ func serve(ctx context.Context, cfg config.Config) error {
 	}
 	defer pool.Close()
 
-	return httpx.Run(ctx, cfg.HTTP, httpx.Middleware(registerRoutes(pool)))
+	return httpx.Run(ctx, cfg.HTTP, httpx.Middleware(registerRoutes(pool), cfg.HTTP.RequestTimeout))
 }
 
 func registerRoutes(pool *pgxpool.Pool) http.Handler {
@@ -78,5 +79,9 @@ func registerRoutes(pool *pgxpool.Pool) http.Handler {
 		}
 		w.WriteHeader(http.StatusOK)
 	})
+
+	repo := company.NewPostgresRepository(pool)
+	company.NewHandler(company.NewService(repo)).Register(mux)
+
 	return mux
 }

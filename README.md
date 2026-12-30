@@ -64,6 +64,19 @@ curl -X PATCH localhost:8080/api/v1/companies/<id> \
   -d '{"employees": 12}'
 ```
 
+**Errors.** Errors from the endpoints have the same format (RFC 9457). A `400` means that the request could not be understood, and a `422` that some values break a rule:
+
+```json
+{
+  "title": "Unprocessable Entity",
+  "status": 422,
+  "detail": "some fields are invalid",
+  "errors": [{ "field": "name", "message": "is required" }]
+}
+```
+
+To report a problem, include the `X-Request-ID` header of the response. It leads to the matching log lines.
+
 ## Internal structure
 
 ```

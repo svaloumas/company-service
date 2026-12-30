@@ -38,24 +38,24 @@ var types = []Type{Corporations, NonProfit, Cooperative, SoleProprietorship}
 
 // Company is a stored company.
 type Company struct {
-	ID          uuid.UUID
-	Name        string
-	Description string
-	Employees   int
-	Registered  bool
-	Type        Type
-	Version     int64
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID          uuid.UUID `json:"id"`
+	Name        string    `json:"name"`
+	Description string    `json:"description"`
+	Employees   int       `json:"employees"`
+	Registered  bool      `json:"registered"`
+	Type        Type      `json:"type"`
+	Version     int64     `json:"version"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 // Input holds the fields a client can set. A nil field has no value.
 type Input struct {
-	Name        *string
-	Description *string
-	Employees   *int
-	Registered  *bool
-	Type        *Type
+	Name        *string `json:"name"`
+	Description *string `json:"description"`
+	Employees   *int    `json:"employees"`
+	Registered  *bool   `json:"registered"`
+	Type        *Type   `json:"type"`
 }
 
 // ValidationError lists all the invalid fields of an Input.
@@ -65,8 +65,8 @@ type ValidationError struct {
 
 // FieldError describes what is wrong with one field.
 type FieldError struct {
-	Field   string
-	Message string
+	Field   string `json:"field"`
+	Message string `json:"message"`
 }
 
 func (e *ValidationError) Error() string {

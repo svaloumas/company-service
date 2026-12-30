@@ -9,6 +9,7 @@ http:
   read_timeout: 5s
   write_timeout: 10s
   idle_timeout: 60s
+  request_timeout: 8s # keep it below write_timeout, so that the client gets a proper error
   shutdown_timeout: 15s # graceful time window for running requests before the service exits
 
 # The database URL is a secret, so it is read only from DATABASE_URL.

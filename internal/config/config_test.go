@@ -19,6 +19,7 @@ http:
   read_timeout: 5s
   write_timeout: 10s
   idle_timeout: 60s
+  request_timeout: 8s
   shutdown_timeout: 15s
 database:
   max_conns: 10
@@ -47,6 +48,7 @@ func TestLoad(t *testing.T) {
 			ReadTimeout:     5 * time.Second,
 			WriteTimeout:    10 * time.Second,
 			IdleTimeout:     60 * time.Second,
+			RequestTimeout:  8 * time.Second,
 			ShutdownTimeout: 15 * time.Second,
 		},
 		Database: Database{
@@ -122,7 +124,7 @@ func TestLoadErrors(t *testing.T) {
 			file: "http:\n  addr: localhost\n  read_timeout: -1s\n",
 			wantedErrors: []string{
 				"http.addr", "http.read_timeout", "http.write_timeout",
-				"http.idle_timeout", "http.shutdown_timeout",
+				"http.idle_timeout", "http.request_timeout", "http.shutdown_timeout",
 				"DATABASE_URL", "database.max_conns", "database.query_timeout",
 			},
 		},

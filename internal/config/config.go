@@ -31,6 +31,7 @@ type HTTP struct {
 	ReadTimeout     time.Duration `yaml:"read_timeout" env:"READ_TIMEOUT"`
 	WriteTimeout    time.Duration `yaml:"write_timeout" env:"WRITE_TIMEOUT"`
 	IdleTimeout     time.Duration `yaml:"idle_timeout" env:"IDLE_TIMEOUT"`
+	RequestTimeout  time.Duration `yaml:"request_timeout" env:"REQUEST_TIMEOUT"`
 	ShutdownTimeout time.Duration `yaml:"shutdown_timeout" env:"SHUTDOWN_TIMEOUT"`
 }
 
@@ -82,6 +83,7 @@ func (c Config) validate() error {
 		{"http.read_timeout", c.HTTP.ReadTimeout},
 		{"http.write_timeout", c.HTTP.WriteTimeout},
 		{"http.idle_timeout", c.HTTP.IdleTimeout},
+		{"http.request_timeout", c.HTTP.RequestTimeout},
 		{"http.shutdown_timeout", c.HTTP.ShutdownTimeout},
 		{"database.query_timeout", c.Database.QueryTimeout},
 	}
