@@ -20,12 +20,13 @@ func NewHandler(service *Service) *Handler {
 	return &Handler{service: service}
 }
 
-// Register adds the company endpoints to mux.
-func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("POST "+basePath, h.create)
+// Register adds the company endpoints to mux. The ones that change companies are
+// wrapped with authenticate.
+func (h *Handler) Register(mux *http.ServeMux, authenticate func(http.HandlerFunc) http.Handler) {
+	mux.Handle("POST "+basePath, authenticate(h.create))
 	mux.HandleFunc("GET "+basePath+"/{id}", h.get)
-	mux.HandleFunc("PATCH "+basePath+"/{id}", h.patch)
-	mux.HandleFunc("DELETE "+basePath+"/{id}", h.delete)
+	mux.Handle("PATCH "+basePath+"/{id}", authenticate(h.patch))
+	mux.Handle("DELETE "+basePath+"/{id}", authenticate(h.delete))
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {

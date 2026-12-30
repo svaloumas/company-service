@@ -125,7 +125,7 @@ func registerRoutes(pool *pgxpool.Pool, authService *auth.Service) http.Handler 
 	auth.NewHandler(authService).Register(mux)
 
 	repo := company.NewPostgresRepository(pool)
-	company.NewHandler(company.NewService(repo)).Register(mux)
+	company.NewHandler(company.NewService(repo)).Register(mux, authService.Authenticate)
 
 	return mux
 }

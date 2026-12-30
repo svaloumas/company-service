@@ -10,12 +10,12 @@ import (
 	"github.com/svaloumas/company-service/internal/config"
 )
 
-// Tokens issues the access tokens.
+// Tokens issues and verifies the access tokens.
 type Tokens struct {
 	cfg config.JWT
 }
 
-// NewTokens returns an issuer that uses the settings in cfg.
+// NewTokens returns Tokens with the settings in cfg.
 func NewTokens(cfg config.JWT) *Tokens {
 	return &Tokens{cfg: cfg}
 }
@@ -41,4 +41,17 @@ func (t *Tokens) Issue(userID uuid.UUID) (string, error) {
 // TTL returns how long a token is valid.
 func (t *Tokens) TTL() time.Duration {
 	return t.cfg.TTL
+}
+
+// Verify returns an error if the token was not issued by this service, was
+// changed or has expired.
+func (t *Tokens) Verify(token string) error {
+	_, err := jwt.ParseWithClaims(token, &jwt.RegisteredClaims{},
+		func(*jwt.Token) (any, error) { return []byte(t.cfg.Secret), nil },
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithIssuer(t.cfg.Issuer),
+		jwt.WithAudience(t.cfg.Audience),
+		jwt.WithExpirationRequired(),
+	)
+	return err
 }

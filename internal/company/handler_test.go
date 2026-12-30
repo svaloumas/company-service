@@ -29,7 +29,8 @@ func send(t *testing.T, repo Repository, method, path, body string) *httptest.Re
 	t.Helper()
 
 	mux := http.NewServeMux()
-	NewHandler(NewService(repo)).Register(mux)
+	allowAll := func(next http.HandlerFunc) http.Handler { return next }
+	NewHandler(NewService(repo)).Register(mux, allowAll)
 
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body)))

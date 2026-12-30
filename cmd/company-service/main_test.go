@@ -5,12 +5,13 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/svaloumas/company-service/internal/config"
 	"github.com/svaloumas/company-service/internal/postgres"
 )
 
-func TestHealthChecksWithDatabaseDown(t *testing.T) {
+func TestRoutesWithDatabaseDown(t *testing.T) {
 	pool, err := postgres.NewPool(t.Context(), config.Database{
 		URL:          "postgres://localhost:1/company",
 		MaxConns:     1,
@@ -26,14 +27,27 @@ func TestHealthChecksWithDatabaseDown(t *testing.T) {
 		t.Fatal(err)
 	}
 	routes := registerRoutes(pool, authService)
-	for path, want := range map[string]int{
-		"/livez":  http.StatusOK,
-		"/readyz": http.StatusServiceUnavailable,
-	} {
+	company := "/api/v1/companies/" + uuid.New().String()
+
+	tests := []struct {
+		method string
+		path   string
+		want   int
+	}{
+		{"GET", "/livez", http.StatusOK},
+		{"GET", "/readyz", http.StatusServiceUnavailable},
+
+		// Writing needs a token. Reading does not, so it gets to the database.
+		{"POST", "/api/v1/companies", http.StatusUnauthorized},
+		{"PATCH", company, http.StatusUnauthorized},
+		{"DELETE", company, http.StatusUnauthorized},
+		{"GET", company, http.StatusInternalServerError},
+	}
+	for _, tt := range tests {
 		rec := httptest.NewRecorder()
-		routes.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
-		if rec.Code != want {
-			t.Errorf("%s: got %d, want %d", path, rec.Code, want)
+		routes.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), tt.method, tt.path, nil))
+		if rec.Code != tt.want {
+			t.Errorf("%s %s: got %d, want %d", tt.method, tt.path, rec.Code, tt.want)
 		}
 	}
 }
