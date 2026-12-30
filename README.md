@@ -8,7 +8,7 @@ You need Docker. If you don't have it already, please install it first.
 
 ```sh
 cp .env.example .env        # then set the secrets inside
-docker compose up --build -d
+make up
 ```
 
 This starts PostgreSQL, Kafka, the service on `http://localhost:8080`, and applies the database migrations.
@@ -20,7 +20,7 @@ The full request and response schemas are in [openapi.yaml](openapi.yaml).
 **1. Create a user.** There is no public registration, so users are added from the command line. The password needs at least 12 characters. It is read from standard input and is visible while you type.
 
 ```sh
-docker compose run --rm app create-user --email stef@example.com
+make create-user EMAIL=stef@example.com
 ```
 
 This command is meant for development. A real product would have a create user endpoint or use an identity provider.
@@ -142,15 +142,17 @@ An example alert for Prometheus:
 ## Development
 
 ```sh
-cp .env.example .env
-make up      # start PostgreSQL and Kafka in Docker
-make migrate # apply the database migrations
-make run     # run the service locally
-make create-user EMAIL=stef@example.com
-make reset   # stop them and delete all data
-make test    # run all tests (needs "make up")
-make lint    # run the linter
+make up      # build the service and start everything, also after a code change
+make logs    # follow the logs of the service
+make down    # stop everything and keep the data
+make reset   # stop everything and delete all data
+make test    # run all tests in Docker
+make lint    # run the linter (needs golangci-lint)
 ```
+
+After `make up`, the tests also run without Docker, with `go test ./...` or from an editor. If you changed the PostgreSQL settings in `.env`, set `TEST_DATABASE_URL` too.
+
+To debug the service outside Docker, use the variables in `.env` and another port, for example `HTTP_ADDR=:8081`, because the container uses 8080.
 
 ## Decisions
 

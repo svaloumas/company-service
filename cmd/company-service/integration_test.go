@@ -1,11 +1,13 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -21,9 +23,10 @@ import (
 	"github.com/svaloumas/company-service/internal/postgres/pgtest"
 )
 
-const (
-	kafkaBroker = "localhost:9092" // the Kafka of "make up"
+// kafkaBroker is the Kafka of "make up". TEST_KAFKA_BROKER can point to another.
+var kafkaBroker = cmp.Or(os.Getenv("TEST_KAFKA_BROKER"), "localhost:9092")
 
+const (
 	companiesPath = "/api/v1/companies"
 	loginBody     = `{"email": "stef@example.com", "password": "correct password"}`
 )

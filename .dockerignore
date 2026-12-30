@@ -1,0 +1,8 @@
+# Only these are needed to build the image, so secrets stay out of it.
+*
+!cmd
+!internal
+!migrations
+!config.yaml
+!go.mod
+!go.sum
