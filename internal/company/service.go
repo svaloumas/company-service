@@ -18,8 +18,9 @@ type Repository interface {
 	// transaction. It stores nothing if change reports no change or an error.
 	Update(ctx context.Context, id uuid.UUID, change func(*Company) (changed bool, err error)) (Company, error)
 
-	// Delete returns ErrNotFound if the company does not exist or is deleted.
-	Delete(ctx context.Context, id uuid.UUID) error
+	// Delete locks the company, calls check and deletes the company, all in one
+	// transaction. It deletes nothing if check returns an error.
+	Delete(ctx context.Context, id uuid.UUID, check func(Company) error) error
 }
 
 // Service applies the business rules.
@@ -47,9 +48,13 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Company, error) {
 }
 
 // Patch updates the company with the given ID. The function apply receives the
-// current values and changes the ones that need to be updated.
-func (s *Service) Patch(ctx context.Context, id uuid.UUID, apply func(*Input) error) (Company, error) {
+// current values and changes the ones that need to be updated. If version is not
+// nil, the company must still have that version.
+func (s *Service) Patch(ctx context.Context, id uuid.UUID, version *int64, apply func(*Input) error) (Company, error) {
 	return s.repo.Update(ctx, id, func(c *Company) (bool, error) {
+		if err := c.checkVersion(version); err != nil {
+			return false, err
+		}
 		before := *c
 
 		in := c.input()
@@ -63,7 +68,10 @@ func (s *Service) Patch(ctx context.Context, id uuid.UUID, apply func(*Input) er
 	})
 }
 
-// Delete deletes the company with the given ID.
-func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
-	return s.repo.Delete(ctx, id)
+// Delete deletes the company with the given ID. If version is not nil, the
+// company must still have that version.
+func (s *Service) Delete(ctx context.Context, id uuid.UUID, version *int64) error {
+	return s.repo.Delete(ctx, id, func(c Company) error {
+		return c.checkVersion(version)
+	})
 }

@@ -25,15 +25,20 @@ func (r failingRepository) Create(context.Context, Company) (Company, error) {
 	return Company{}, r.err
 }
 
-func send(t *testing.T, repo Repository, method, path, body string) *httptest.ResponseRecorder {
+// send makes a request, with an If-Match header if one is given.
+func send(t *testing.T, repo Repository, method, path, body string, ifMatch ...string) *httptest.ResponseRecorder {
 	t.Helper()
 
 	mux := http.NewServeMux()
 	allowAll := func(next http.HandlerFunc) http.Handler { return next }
 	NewHandler(NewService(repo)).Register(mux, allowAll)
 
+	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+	for _, version := range ifMatch {
+		req.Header.Set("If-Match", version)
+	}
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body)))
+	mux.ServeHTTP(rec, req)
 	return rec
 }
 
@@ -146,5 +151,59 @@ func TestHandlerListsInvalidFields(t *testing.T) {
 	want := `"errors":[{"field":"employees","message":"must be between 0 and 10000000"},{"field":"registered","message":"is required"}]`
 	if !strings.Contains(res.Body.String(), want) {
 		t.Errorf("got %s, want it to contain %s", res.Body, want)
+	}
+}
+
+func TestHandlerIfMatch(t *testing.T) {
+	existing := Company{ID: uuid.New(), Name: "test-company", Employees: 10, Type: NonProfit, Version: 3}
+	path := basePath + "/" + existing.ID.String()
+
+	tests := []struct {
+		name         string
+		ifMatch      string
+		patchStatus  int
+		deleteStatus int
+	}{
+		{"no header changes any version", ``, 200, 204},
+		{"a star changes any version", `*`, 200, 204},
+		{"the current version is changed", `"3"`, 200, 204},
+		{"an old version is rejected", `"2"`, 412, 412},
+		{"a version without quotes is invalid", `3`, 400, 400},
+		{"a weak ETag is invalid", `W/"3"`, 400, 400},
+		{"a text is invalid", `"abc"`, 400, 400},
+	}
+	for _, tt := range tests {
+		for method, wantStatus := range map[string]int{"PATCH": tt.patchStatus, "DELETE": tt.deleteStatus} {
+			t.Run(method+" "+tt.name, func(t *testing.T) {
+				repo := fakeRepository{existing.ID: existing}
+
+				res := send(t, repo, method, path, `{"employees": 20}`, tt.ifMatch)
+
+				if res.Code != wantStatus {
+					t.Errorf("got %d %s, want %d", res.Code, res.Body, wantStatus)
+				}
+				if wantStatus >= 400 && repo[existing.ID] != existing {
+					t.Errorf("a rejected request changed the company: %+v", repo[existing.ID])
+				}
+			})
+		}
+	}
+}
+
+func TestHandlerSendsVersionAsETag(t *testing.T) {
+	repo := fakeRepository{}
+
+	res := send(t, repo, http.MethodPost, basePath, validBody)
+	path := res.Header().Get("Location")
+	wantETag(t, "create", res, `"1"`)
+	wantETag(t, "patch", send(t, repo, http.MethodPatch, path, `{"employees": 20}`), `"2"`)
+	wantETag(t, "get", send(t, repo, http.MethodGet, path, ""), `"2"`)
+}
+
+func wantETag(t *testing.T, name string, res *httptest.ResponseRecorder, want string) {
+	t.Helper()
+
+	if got := res.Header().Get("ETag"); got != want {
+		t.Errorf("%s: got ETag %s, want %s", name, got, want)
 	}
 }

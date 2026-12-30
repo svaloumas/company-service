@@ -2,7 +2,10 @@ package company
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
 	"uuid"
 
 	"github.com/svaloumas/company-service/internal/httpx"
@@ -47,7 +50,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Location", basePath+"/"+c.ID.String())
-	httpx.WriteJSON(w, http.StatusCreated, c)
+	writeCompany(w, http.StatusCreated, c)
 }
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
@@ -62,11 +65,16 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, c)
+	writeCompany(w, http.StatusOK, c)
 }
 
 func (h *Handler) patch(w http.ResponseWriter, r *http.Request) {
 	id, err := pathID(r)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	version, err := ifMatch(r)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -78,14 +86,14 @@ func (h *Handler) patch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	c, err := h.service.Patch(r.Context(), id, func(in *Input) error {
+	c, err := h.service.Patch(r.Context(), id, version, func(in *Input) error {
 		return httpx.Decode(body, in)
 	})
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, c)
+	writeCompany(w, http.StatusOK, c)
 }
 
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
@@ -95,7 +103,13 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.service.Delete(r.Context(), id); err != nil {
+	version, err := ifMatch(r)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+
+	if err := h.service.Delete(r.Context(), id, version); err != nil {
 		writeError(w, r, err)
 		return
 	}
@@ -108,6 +122,34 @@ func pathID(r *http.Request) (uuid.UUID, error) {
 		return uuid.UUID{}, &httpx.RequestError{Status: http.StatusBadRequest, Detail: "the company ID is not a valid UUID"}
 	}
 	return id, nil
+}
+
+// ifMatch returns the version in the If-Match header, for example "3" with the
+// quotes. It returns nil if the client accepts any version.
+func ifMatch(r *http.Request) (*int64, error) {
+	header := r.Header.Get("If-Match")
+	if header == "" || header == "*" {
+		return nil, nil
+	}
+
+	version, err := strconv.ParseInt(strings.Trim(header, `"`), 10, 64)
+	if err != nil || header != etag(version) {
+		return nil, &httpx.RequestError{
+			Status: http.StatusBadRequest,
+			Detail: `the If-Match header must be the ETag of the company, for example "3" with the quotes`,
+		}
+	}
+	return &version, nil
+}
+
+func etag(version int64) string {
+	return fmt.Sprintf(`"%d"`, version)
+}
+
+// writeCompany sends a company, with its version in the ETag header.
+func writeCompany(w http.ResponseWriter, status int, c Company) {
+	w.Header().Set("ETag", etag(c.Version))
+	httpx.WriteJSON(w, status, c)
 }
 
 // writeError sends the response for the errors of this package and leaves the
@@ -125,6 +167,8 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.WriteProblem(w, httpx.Problem{Status: http.StatusNotFound, Detail: ErrNotFound.Error()})
 	case errors.Is(err, ErrNameTaken):
 		httpx.WriteProblem(w, httpx.Problem{Status: http.StatusConflict, Detail: ErrNameTaken.Error()})
+	case errors.Is(err, ErrVersionChanged):
+		httpx.WriteProblem(w, httpx.Problem{Status: http.StatusPreconditionFailed, Detail: ErrVersionChanged.Error()})
 	default:
 		httpx.WriteError(w, r, err)
 	}

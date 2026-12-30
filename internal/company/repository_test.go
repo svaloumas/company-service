@@ -9,6 +9,9 @@ import (
 	"github.com/svaloumas/company-service/internal/postgres/pgtest"
 )
 
+// anyVersion lets Delete delete the company, whatever its version is.
+func anyVersion(Company) error { return nil }
+
 func TestPostgresRepository(t *testing.T) {
 	pool, _ := pgtest.Start(t)
 	repo := NewPostgresRepository(pool)
@@ -114,7 +117,7 @@ func TestPostgresRepository(t *testing.T) {
 
 	t.Run("deleted company is not found", func(t *testing.T) {
 		deleted := create(t, "deleted")
-		if err := repo.Delete(t.Context(), deleted.ID); err != nil {
+		if err := repo.Delete(t.Context(), deleted.ID, anyVersion); err != nil {
 			t.Fatal(err)
 		}
 
@@ -124,7 +127,7 @@ func TestPostgresRepository(t *testing.T) {
 		if _, err := repo.Update(t.Context(), deleted.ID, rename("back")); !errors.Is(err, ErrNotFound) {
 			t.Errorf("update: got %v, want %v", err, ErrNotFound)
 		}
-		if err := repo.Delete(t.Context(), deleted.ID); !errors.Is(err, ErrNotFound) {
+		if err := repo.Delete(t.Context(), deleted.ID, anyVersion); !errors.Is(err, ErrNotFound) {
 			t.Errorf("delete: got %v, want %v", err, ErrNotFound)
 		}
 
@@ -159,6 +162,40 @@ func TestPostgresRepository(t *testing.T) {
 		}
 		if got.Name != "renamed" || got.Employees != 50 || got.Version != 3 {
 			t.Errorf("got name %q, employees %d, version %d, want renamed, 50, 3", got.Name, got.Employees, got.Version)
+		}
+	})
+
+	t.Run("a patch or delete that waits for another update sees the new version and fails", func(t *testing.T) {
+		service := NewService(repo)
+		changes := map[string]func(id uuid.UUID, version *int64) error{
+			"patch": func(id uuid.UUID, version *int64) error {
+				_, err := service.Patch(t.Context(), id, version, func(in *Input) error { *in.Employees = 99; return nil })
+				return err
+			},
+			"delete": func(id uuid.UUID, version *int64) error {
+				return service.Delete(t.Context(), id, version)
+			},
+		}
+		for name, change := range changes {
+			created := create(t, "version "+name)
+			second := make(chan error, 1)
+
+			updated, err := repo.Update(t.Context(), created.ID, func(c *Company) (bool, error) {
+				// The second change starts while this one is still running.
+				go func() { second <- change(created.ID, &created.Version) }()
+				time.Sleep(200 * time.Millisecond)
+
+				c.Employees = 50
+				return true, nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if err := <-second; !errors.Is(err, ErrVersionChanged) {
+				t.Errorf("%s: got %v, want %v", name, err, ErrVersionChanged)
+			}
+			wantStored(t, repo, updated)
 		}
 	})
 

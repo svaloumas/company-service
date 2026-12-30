@@ -40,9 +40,13 @@ func (r fakeRepository) Update(ctx context.Context, id uuid.UUID, change func(*C
 	return c, nil
 }
 
-func (r fakeRepository) Delete(_ context.Context, id uuid.UUID) error {
-	if _, ok := r[id]; !ok {
-		return ErrNotFound
+func (r fakeRepository) Delete(ctx context.Context, id uuid.UUID, check func(Company) error) error {
+	c, err := r.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := check(c); err != nil {
+		return err
 	}
 	delete(r, id)
 	return nil
@@ -143,7 +147,7 @@ func TestPatch(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := fakeRepository{current.ID: current}
 
-			got, err := NewService(repo).Patch(t.Context(), current.ID, tt.apply)
+			got, err := NewService(repo).Patch(t.Context(), current.ID, nil, tt.apply)
 
 			want := current
 			tt.want(&want)
@@ -167,7 +171,7 @@ func TestPatch(t *testing.T) {
 }
 
 func TestPatchUnknownCompany(t *testing.T) {
-	_, err := NewService(fakeRepository{}).Patch(t.Context(), uuid.New(), func(*Input) error { return nil })
+	_, err := NewService(fakeRepository{}).Patch(t.Context(), uuid.New(), nil, func(*Input) error { return nil })
 	if !errors.Is(err, ErrNotFound) {
 		t.Errorf("got %v, want %v", err, ErrNotFound)
 	}

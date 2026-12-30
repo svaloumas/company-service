@@ -93,12 +93,20 @@ func (r *PostgresRepository) Update(
 }
 
 // Delete marks a company as deleted in the repository.
-func (r *PostgresRepository) Delete(ctx context.Context, id uuid.UUID) error {
+func (r *PostgresRepository) Delete(ctx context.Context, id uuid.UUID, check func(Company) error) error {
 	return pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		c, err := queryCompany(ctx, tx, `
+		c, err := queryCompany(ctx, tx, selectByID+` FOR UPDATE`, id)
+		if err != nil {
+			return err
+		}
+		if err := check(c); err != nil {
+			return err
+		}
+
+		c, err = queryCompany(ctx, tx, `
 			UPDATE companies
 			SET deleted_at = clock_timestamp(), updated_at = clock_timestamp(), version = version + 1
-			WHERE id = $1 AND deleted_at IS NULL
+			WHERE id = $1
 			RETURNING `+columns, id)
 		if err != nil {
 			return err

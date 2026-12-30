@@ -31,10 +31,10 @@ func testEvents(t *testing.T, pool *pgxpool.Pool) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := repo.Delete(t.Context(), created.ID); err != nil {
+		if err := repo.Delete(t.Context(), created.ID, anyVersion); err != nil {
 			t.Fatal(err)
 		}
-		if err := repo.Delete(t.Context(), created.ID); !errors.Is(err, ErrNotFound) {
+		if err := repo.Delete(t.Context(), created.ID, anyVersion); !errors.Is(err, ErrNotFound) {
 			t.Fatalf("second delete: got %v, want %v", err, ErrNotFound)
 		}
 
@@ -88,7 +88,7 @@ func testEvents(t *testing.T, pool *pgxpool.Pool) {
 		}); err == nil {
 			t.Error("update: got no error")
 		}
-		if err := repo.Delete(t.Context(), existing.ID); err == nil {
+		if err := repo.Delete(t.Context(), existing.ID, anyVersion); err == nil {
 			t.Error("delete: got no error")
 		}
 		wantStored(t, repo, existing)

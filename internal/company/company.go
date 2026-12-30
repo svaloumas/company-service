@@ -19,8 +19,9 @@ const (
 )
 
 var (
-	ErrNotFound  = errors.New("company not found")
-	ErrNameTaken = errors.New("company name is already taken")
+	ErrNotFound       = errors.New("company not found")
+	ErrNameTaken      = errors.New("company name is already taken")
+	ErrVersionChanged = errors.New("the company has changed, read it again")
 )
 
 // Type is the legal form of a company.
@@ -75,6 +76,15 @@ func (e *ValidationError) Error() string {
 		parts[i] = f.Field + " " + f.Message
 	}
 	return "invalid company: " + strings.Join(parts, ", ")
+}
+
+// checkVersion returns ErrVersionChanged if the client expects another version.
+// A nil version means that the client accepts any.
+func (c Company) checkVersion(expected *int64) error {
+	if expected != nil && *expected != c.Version {
+		return ErrVersionChanged
+	}
+	return nil
 }
 
 // input returns the current values of the company.
