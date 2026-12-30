@@ -36,7 +36,7 @@ create-user: ## Create a user, for example: make create-user EMAIL=stef@example.
 	@$(LOAD_ENV) go run ./cmd/company-service create-user --email "$(EMAIL)"
 
 .PHONY: test
-test: ## Run all tests with the race detector
+test: ## Run all tests with the race detector (needs "make up")
 	go test -race ./...
 
 .PHONY: lint

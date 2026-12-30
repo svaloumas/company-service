@@ -138,7 +138,7 @@ make migrate # apply the database migrations
 make run     # run the service locally
 make create-user EMAIL=stef@example.com
 make reset   # stop them and delete all data
-make test    # run all tests (needs Docker)
+make test    # run all tests (needs "make up")
 make lint    # run the linter
 ```
 
