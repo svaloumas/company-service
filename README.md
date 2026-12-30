@@ -123,7 +123,7 @@ Events go to the `company.events` topic as `company.created`, `company.updated` 
 
 Event guarantees:
 
-- **At-least-once delivery.** An event can arrive twice. The consumer is responsible for deduplicating them by using the `event_id`.
+- **At-least-once delivery.** An event can arrive twice. The consumer is responsible for deduplicating them by using the `event_id`. Another way is to remember the last `version` of each company and ignore events that are not newer.
 - **Order per company.** Messages are keyed by company ID, so events for each company arrive in order. There is no order between companies.
 
 ## Configuration
